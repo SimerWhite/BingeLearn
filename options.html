@@ -40,6 +40,24 @@
         button:hover {
             background-color: #45a049;
         }
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .button-group button {
+            flex: 1;
+        }
+        #testButton {
+            background-color: #2196F3;
+        }
+        #testButton:hover:not(:disabled) {
+            background-color: #1976D2;
+        }
         #status {
             margin-top: 15px;
             font-size: 14px;
@@ -59,7 +77,10 @@
         <label for="apiKeyInput">AI 服务密钥:</label>
         <input type="text" id="apiKeyInput" placeholder="在此输入你的 AI 服务密钥">
     </div>
-    <button id="saveButton">保存密钥</button>
+    <div class="button-group">
+        <button id="saveButton">保存密钥</button>
+        <button id="testButton" type="button">测试连接</button>
+    </div>
     <div id="status"></div>
 
     <script src="options.js"></script> </body>

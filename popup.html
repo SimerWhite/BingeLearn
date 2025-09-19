@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>美剧学习助手</title>
+    <style>
+        body {
+            width: 300px;
+            padding: 15px;
+            font-family: Arial, sans-serif;
+            margin: 0;
+        }
+        h2 {
+            color: #4CAF50;
+            margin: 0 0 15px 0;
+            font-size: 18px;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        .status.active {
+            background-color: #e8f5e8;
+            color: #2e7d32;
+            border: 1px solid #4caf50;
+        }
+        .status.inactive {
+            background-color: #fff3e0;
+            color: #ef6c00;
+            border: 1px solid #ff9800;
+        }
+        .info {
+            font-size: 12px;
+            color: #666;
+            line-height: 1.4;
+        }
+        .button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 8px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            width: 100%;
+            margin-top: 10px;
+        }
+        .button:hover {
+            background-color: #45a049;
+        }
+    </style>
+</head>
+<body>
+    <h2>🎬 美剧学习助手</h2>
+    
+    <div id="status" class="status inactive">
+        请在YouTube视频页面使用此插件
+    </div>
+    
+    <div class="info">
+        <strong>使用方法：</strong><br>
+        1. 打开YouTube视频并启用字幕<br>
+        2. 插件会自动分析字幕内容<br>
+        3. 在页面右侧查看学习分析<br><br>
+        
+        <strong>功能特色：</strong><br>
+        • 自动识别地道表达<br>
+        • 提供中文解释<br>
+        • 智能缓存减少等待<br>
+        • 安全的API调用
+    </div>
+    
+    <button class="button" id="openOptions">设置 API 密钥</button>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const statusDiv = document.getElementById('status');
+            const openOptionsButton = document.getElementById('openOptions');
+            
+            // 检查当前标签页是否为YouTube
+            try {
+                chrome.tabs.query({active: true, currentWindow: true}, (tabs) => {
+                    if (chrome.runtime.lastError) {
+                        console.error('查询标签页失败:', chrome.runtime.lastError);
+                        statusDiv.textContent = '⚠️ 无法检测当前页面';
+                        statusDiv.className = 'status inactive';
+                        return;
+                    }
+                    
+                    const currentTab = tabs[0];
+                    if (currentTab && currentTab.url && currentTab.url.includes('youtube.com')) {
+                        statusDiv.textContent = '✅ 已在YouTube页面，插件正常运行';
+                        statusDiv.className = 'status active';
+                    } else {
+                        statusDiv.textContent = '⚠️ 请在YouTube视频页面使用此插件';
+                        statusDiv.className = 'status inactive';
+                    }
+                });
+            } catch (error) {
+                console.error('检查标签页时发生错误:', error);
+                statusDiv.textContent = '⚠️ 检测页面时出错';
+                statusDiv.className = 'status inactive';
+            }
+            
+            // 打开设置页面
+            openOptionsButton.addEventListener('click', () => {
+                try {
+                    chrome.tabs.create({
+                        url: chrome.runtime.getURL('options.html')
+                    }, (tab) => {
+                        if (chrome.runtime.lastError) {
+                            console.error('打开设置页面失败:', chrome.runtime.lastError);
+                            // 如果无法创建新标签页，尝试使用传统方式
+                            chrome.runtime.openOptionsPage();
+                        }
+                    });
+                    window.close();
+                } catch (error) {
+                    console.error('创建标签页时发生错误:', error);
+                    // 回退到传统的选项页面打开方式
+                    try {
+                        chrome.runtime.openOptionsPage();
+                        window.close();
+                    } catch (fallbackError) {
+                        console.error('打开选项页面也失败了:', fallbackError);
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>

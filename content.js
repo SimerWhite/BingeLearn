@@ -60,7 +60,13 @@ function displayErrorMessage(message) {
     const panel = createStudyPanel();
     const contentArea = document.getElementById('binge-learn-content-area');
     if (contentArea) {
-        contentArea.innerHTML = `<p style="color: red; font-weight: bold;">错误: ${message}</p>`;
+        // 安全地创建错误消息，防止XSS攻击
+        const errorElement = document.createElement('p');
+        errorElement.style.color = 'red';
+        errorElement.style.fontWeight = 'bold';
+        errorElement.textContent = `错误: ${message}`; // 使用textContent而不是innerHTML
+        contentArea.textContent = ''; // 安全地清空之前的内容
+        contentArea.appendChild(errorElement);
     }
 }
 
@@ -81,6 +87,16 @@ function getYouTubeCaptionText() {
     return currentCaption.trim();
 }
 
+// --- 输入验证函数 ---
+function validateCaption(caption) {
+    if (!caption || typeof caption !== 'string') return false;
+    if (caption.length > 1000) return false; // 限制字幕长度，防止API调用成本过高
+    if (caption.length < 3) return false; // 过短的字幕通常没有分析价值
+    // 基本的XSS和注入攻击防护
+    if (/<script|javascript:|data:|on\w+=/i.test(caption)) return false;
+    return true;
+}
+
 // --- 通用字幕获取函数调度器 (目前只处理 YouTube) ---
 function getCaption() {
     const hostname = window.location.hostname;
@@ -93,9 +109,19 @@ function getCaption() {
 
 // --- 实时监听字幕变化并发送到后台脚本 ---
 let lastSentCaption = '';
+let lastSentTime = 0;
+const MIN_INTERVAL = 2000; // 最小发送间隔2秒，防止频繁调用API
+
 const observer = new MutationObserver(mutations => {
     let caption = getCaption();
-    if (caption && caption !== lastSentCaption) {
+    const currentTime = Date.now();
+    
+    // 验证字幕内容和发送频率
+    if (caption && 
+        caption !== lastSentCaption && 
+        validateCaption(caption) && 
+        (currentTime - lastSentTime) >= MIN_INTERVAL) {
+        
         console.log("检测到新字幕:", caption);
         chrome.runtime.sendMessage({
             type: "NEW_CAPTION",
@@ -103,8 +129,12 @@ const observer = new MutationObserver(mutations => {
             url: window.location.href
         });
         lastSentCaption = caption;
+        lastSentTime = currentTime;
     }
 });
+
+let captionObservationAttempts = 0;
+const MAX_CAPTION_ATTEMPTS = 60; // 最多尝试30秒 (60次 * 500ms)
 
 function startObservingCaptions() {
     const targetNode = document.querySelector('.ytp-caption-window-container');
@@ -115,9 +145,13 @@ function startObservingCaptions() {
             characterData: true
         });
         console.log("MutationObserver 已启动监听 YouTube 字幕。");
-    } else {
+        captionObservationAttempts = 0; // 重置计数器
+    } else if (captionObservationAttempts < MAX_CAPTION_ATTEMPTS) {
+        captionObservationAttempts++;
         setTimeout(startObservingCaptions, 500);
-        console.log("等待 YouTube 字幕容器出现...");
+        console.log(`等待 YouTube 字幕容器出现... (尝试 ${captionObservationAttempts}/${MAX_CAPTION_ATTEMPTS})`);
+    } else {
+        console.log("已达到最大尝试次数，停止等待字幕容器。");
     }
 }
 
